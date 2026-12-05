@@ -1,0 +1,15 @@
+# Local build outputs
+/build/
+*.o
+*.obj
+*.dSYM/
+
+# Generated reports
+/reports/
+
+# OS clutter and editor temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
