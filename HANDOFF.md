@@ -2,31 +2,31 @@
 
 ## Current milestone
 
-Setup and buildable scaffold are complete on `setup/project-scaffold`. The executable builds and runs successfully. No setup blockers remain.
+The intermediate C++17 prototype and submission summary are complete on `feature/intermediate-prototype`. The setup scaffold is already merged into `main`. The prototype, demo checks, and PDF are ready for review. There are no known blockers.
 
 ## Latest changes
 
-- `src/main.cpp` prints the project name and detector status.
-- `README.md` covers project scope, build steps, and the partner workflow. `docs/PLAN.md` records milestones and completion criteria.
-- `AGENTS.md` records standing project instructions. `examples/README.md` reserves space for future demo files. `.gitignore` covers local outputs and clutter.
+- `src/main.cpp` handles arguments and terminal output. `src/comparison.hpp` and `src/comparison.cpp` define and implement read-only binary comparison with structured results.
+- `examples/` contains eight small fixtures. `examples/README.md` records their exact contents, the demo commands, and expected and observed results.
+- `README.md` documents the prototype, build, and demo. `docs/PLAN.md` records milestone status and the final deliverables.
+- `docs/INTERMEDIATE.md` and `docs/intermediate_submission.pdf` contain matching one-page submission text. The partner name is recorded as TODO.
 
 ## Checks
 
-- `git status --short --branch` showed a clean `main` tracking `origin/main` before setup.
-- `c++ --version` identified Apple Clang 16.0.0 on arm64 macOS.
-- `git switch -c setup/project-scaffold` created and checked out the setup branch after local Git write access was approved.
-- `mkdir -p build` ensured the build directory existed.
-- `c++ -std=c++17 -Wall -Wextra -pedantic src/main.cpp -o build/file-integrity-checker` compiled successfully with no warnings.
-- `./build/file-integrity-checker` exited with status 0 after printing `File Integrity Checker` and `The detector is not implemented yet.`
-- `git diff --check` passed for the working-tree README change.
-- `git check-ignore -v build/file-integrity-checker reports/demo.txt .DS_Store src/main.cpp examples/demo.bmp examples/demo.txt` matched the executable, generated report path, and OS clutter. The source and both example paths are available to track.
+- `git status --short --branch` showed a clean `feature/intermediate` at the setup merge commit. `git merge-base --is-ancestor setup/project-scaffold main` confirmed the merge. `git branch -m feature/intermediate-prototype` renamed that branch in place.
+- `c++ --version` identified Apple Clang 16.0.0 on arm64 macOS. `mkdir -p build` and `c++ -std=c++17 -Wall -Wextra -pedantic src/main.cpp src/comparison.cpp -o build/file-integrity-checker` succeeded without warnings.
+- A `python3` harness ran the eight commands in `examples/README.md`. Each exit code and every line of output matched expectations. Reading all eight fixtures before and after confirmed their byte contents stayed unchanged.
+- Seven additional CLI checks passed. Zero, one, and three arguments returned usage and code `2`. A multi-block pair, in both input orders, reported 3 differing and 4,097 trailing bytes. A file with its read permissions removed and a named pipe both returned clear errors and code `1`. The permission check exercised failure to open; a failure after a successful open was not induced in the local filesystem checks.
+- Swift with macOS Core Text and Core Graphics generated the PDF. `pdfinfo`, `pdffonts`, and Poppler's text and layout extraction confirmed one Letter page, embedded Times New Roman Regular at 12 points, black text within one-inch margins, and matching Markdown text. A 150 DPI `pdftoppm` render was visually checked for clipping and overflow.
+- `git diff --check` passed.
 
 ## Decisions and next task
 
-Build directly with `c++ -std=c++17`. The entry point only prints status. Keep future file-processing logic independent of terminal I/O and open comparison inputs read-only.
+The core opens each file in binary read mode, counts shared-offset differences in two 4,096-byte buffers, and subtracts file sizes to find the trailing count. Input buffering stays constant as file sizes grow. Exit code `0` means a comparison completed, `1` means an input error, and `2` means incorrect arguments.
 
-The next milestone is basic binary comparison. Read two regular files in binary mode, compare their bytes, report matching status and sizes, and handle invalid paths and read errors.
+The next milestone is detailed output. Track each differing byte's offset, show both byte values in hexadecimal, binary, and readable ASCII, and count changed bits with XOR while keeping file processing independent of terminal output.
 
 ## Recent work
 
-- 2026-12-03 — Created the setup branch, added the starter program and setup documentation, and verified the build, output, and ignore rules.
+- 2026-12-05 — Implemented the intermediate comparison, verified 15 CLI scenarios, and created and checked the submission summary and PDF.
+- 2026-12-03 — Added the setup scaffold and verified the build, output, and ignore rules. The setup branch later merged into `main` through PR #1.
