@@ -1,53 +1,19 @@
 #include "comparison.hpp"
+#include "file_io.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
-#include <cstdio>
-#include <filesystem>
-#include <memory>
-#include <system_error>
-
-namespace {
-
-constexpr std::size_t blockSize = 4096;
-using InputFile = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
-
-std::string openInput(const std::string& path, InputFile& input) {
-    namespace fs = std::filesystem;
-    std::error_code error;
-    const fs::file_status status = fs::status(path, error);
-
-    if (status.type() == fs::file_type::not_found) {
-        return "File '" + path + "' does not exist.";
-    }
-    if (error) {
-        return "Could not inspect '" + path + "' (" + error.message() + ").";
-    }
-    if (fs::is_directory(status)) {
-        return "Path '" + path + "' is a directory. Choose a regular file.";
-    }
-    if (!fs::is_regular_file(status)) {
-        return "Path '" + path + "' is not a regular file.";
-    }
-
-    input.reset(std::fopen(path.c_str(), "rb"));
-    if (!input) {
-        return "Could not open '" + path + "' for reading.";
-    }
-    return {};
-}
-
-} // namespace
+#include <bitset>
 
 bool ComparisonResult::identical() const {
     return error.empty() && differingBytes == 0 && extraTrailingBytes == 0;
 }
 
-ComparisonResult compareFiles(const std::string& firstPath, const std::string& secondPath) {
+ComparisonResult compareFiles(const std::string& firstPath, const std::string& secondPath,
+                              const DifferenceVisitor& showDifference) {
     ComparisonResult result;
-    InputFile first(nullptr, &std::fclose);
-    InputFile second(nullptr, &std::fclose);
+    File first(nullptr, &std::fclose);
+    File second(nullptr, &std::fclose);
 
     result.error = openInput(firstPath, first);
     if (!result.error.empty()) {
@@ -61,8 +27,10 @@ ComparisonResult compareFiles(const std::string& firstPath, const std::string& s
     std::array<unsigned char, blockSize> firstBytes;
     std::array<unsigned char, blockSize> secondBytes;
     while (true) {
-        const std::size_t firstCount = std::fread(firstBytes.data(), 1, firstBytes.size(), first.get());
-        const std::size_t secondCount = std::fread(secondBytes.data(), 1, secondBytes.size(), second.get());
+        const std::size_t firstCount =
+            std::fread(firstBytes.data(), 1, firstBytes.size(), first.get());
+        const std::size_t secondCount =
+            std::fread(secondBytes.data(), 1, secondBytes.size(), second.get());
         if (std::ferror(first.get())) {
             result.error = "Could not read bytes from '" + firstPath + "'.";
             return result;
@@ -75,14 +43,22 @@ ComparisonResult compareFiles(const std::string& firstPath, const std::string& s
             break;
         }
 
-        result.firstSize += firstCount;
-        result.secondSize += secondCount;
         const std::size_t sharedCount = std::min(firstCount, secondCount);
         for (std::size_t index = 0; index < sharedCount; ++index) {
             if (firstBytes[index] != secondBytes[index]) {
+                const auto mask =
+                    static_cast<unsigned char>(firstBytes[index] ^ secondBytes[index]);
+                const auto bits = static_cast<unsigned int>(std::bitset<8>(mask).count());
                 ++result.differingBytes;
+                result.changedBits += bits;
+                if (showDifference) {
+                    showDifference({result.firstSize + index, firstBytes[index],
+                                    secondBytes[index], mask, bits});
+                }
             }
         }
+        result.firstSize += firstCount;
+        result.secondSize += secondCount;
     }
 
     result.extraTrailingBytes = std::max(result.firstSize, result.secondSize)
