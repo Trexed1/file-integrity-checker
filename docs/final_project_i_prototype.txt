@@ -1,0 +1,204 @@
+James Clarke and Tyler Rex
+CS 240
+Final Project I Prototype
+File Integrity Checker
+
+https://github.com/Trexed1/file-integrity-checker
+
+A file can change even when it looks the same on screen. Our C++17 program compares two regular files byte by byte. It reports both file sizes, whether the contents match, how many bytes differ at shared positions, and how many extra bytes are at the end of the longer file.
+
+The program opens each file in binary read mode and reads up to 4,096 bytes at a time. It compares bytes at the same offset, which is their position from the start of the file. The two input buffers use 8 KiB regardless of file size. The program compares the raw bytes, so zero bytes and values above 127 work the same way as text.
+
+This uses binary file I/O, bytes, and offsets from CS 240. Comparing a file with a trusted original can show whether the contents changed. Finding out why they changed takes other evidence. Our next steps are to show individual differences, count changed bits with XOR, verify saved SHA-256 fingerprints, and export reports.
+
+Run these commands from the project folder to build and try the checkpoint.
+
+mkdir -p build
+c++ -std=c++17 -Wall -Wextra -pedantic src/main.cpp src/comparison.cpp \
+  -o build/file-integrity-checker
+./build/file-integrity-checker examples/original.txt examples/modified.txt
+
+We ran nine checks with Apple Clang 16.0.0. The one-byte edit showed one difference, the longer input showed four extra bytes, and missing files and directories gave clear errors. All nine checks matched the expected results.
+
+$ ./build/file-integrity-checker examples/original.txt examples/identical.txt
+First file (examples/original.txt): 8 bytes
+Second file (examples/identical.txt): 8 bytes
+Contents: identical
+Differing bytes in shared range: 0
+Extra trailing bytes: 0
+Exit status 0
+
+$ ./build/file-integrity-checker examples/original.txt examples/modified.txt
+First file (examples/original.txt): 8 bytes
+Second file (examples/modified.txt): 8 bytes
+Contents: different
+Differing bytes in shared range: 1
+Extra trailing bytes: 0
+Exit status 0
+
+$ ./build/file-integrity-checker examples/original.txt examples/extended.txt
+First file (examples/original.txt): 8 bytes
+Second file (examples/extended.txt): 12 bytes
+Contents: different
+Differing bytes in shared range: 0
+Extra trailing bytes: 4
+Exit status 0
+
+$ ./build/file-integrity-checker examples/empty.txt examples/empty.bin
+First file (examples/empty.txt): 0 bytes
+Second file (examples/empty.bin): 0 bytes
+Contents: identical
+Differing bytes in shared range: 0
+Extra trailing bytes: 0
+Exit status 0
+
+$ ./build/file-integrity-checker examples/empty.txt examples/original.txt
+First file (examples/empty.txt): 0 bytes
+Second file (examples/original.txt): 8 bytes
+Contents: different
+Differing bytes in shared range: 0
+Extra trailing bytes: 8
+Exit status 0
+
+$ ./build/file-integrity-checker examples/bytes-a.bin examples/bytes-b.bin
+First file (examples/bytes-a.bin): 5 bytes
+Second file (examples/bytes-b.bin): 5 bytes
+Contents: different
+Differing bytes in shared range: 1
+Extra trailing bytes: 0
+Exit status 0
+
+$ ./build/file-integrity-checker examples/original.txt examples/nonexistent.txt
+File 'examples/nonexistent.txt' does not exist.
+Exit status 1
+
+$ ./build/file-integrity-checker examples examples/original.txt
+Path 'examples' is a directory. Choose a regular file.
+Exit status 1
+
+$ ./build/file-integrity-checker
+Usage: ./build/file-integrity-checker <first-file> <second-file>
+Exit status 2
+
+The source code for this checkpoint follows.
+
+src/main.cpp
+
+#include "comparison.hpp"
+#include <iostream>
+int main(int argc, char* argv[]) {
+   if (argc != 3) {
+      std::cerr << "Usage: " << argv[0] << " <first-file> <second-file>\n";
+      return 2;
+   }
+     const ComparisonResult result = compareFiles(argv[1], argv[2]);
+     if (!result.error.empty()) {
+        std::cerr << result.error << '\n';
+        return 1;
+     }
+     std::cout << "First file (" << argv[1] << "): " << result.firstSize << " bytes\n"
+            << "Second file (" << argv[2] << "): " << result.secondSize << " bytes\n"
+            << "Contents: " << (result.identical() ? "identical" : "different") << '\n'
+            << "Differing bytes in shared range: " << result.differingBytes << '\n'
+            << "Extra trailing bytes: " << result.extraTrailingBytes << '\n';
+     return 0;
+}
+
+src/comparison.hpp
+
+#ifndef FILE_INTEGRITY_CHECKER_COMPARISON_HPP
+#define FILE_INTEGRITY_CHECKER_COMPARISON_HPP
+#include <cstdint>
+#include <string>
+struct ComparisonResult {
+   std::uintmax_t firstSize = 0;
+   std::uintmax_t secondSize = 0;
+   std::uintmax_t differingBytes = 0;
+   std::uintmax_t extraTrailingBytes = 0;
+   // The counts are valid when error is empty.
+   std::string error;
+     bool identical() const;
+};
+ComparisonResult compareFiles(const std::string& firstPath, const std::string& secondPath);
+#endif
+
+src/comparison.cpp
+
+#include "comparison.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdio>
+#include <filesystem>
+#include <memory>
+#include <system_error>
+namespace {
+constexpr std::size_t blockSize = 4096;
+using InputFile = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+std::string openInput(const std::string& path, InputFile& input) {
+   namespace fs = std::filesystem;
+   std::error_code error;
+   const fs::file_status status = fs::status(path, error);
+    if (status.type() == fs::file_type::not_found) {
+       return "File '" + path + "' does not exist.";
+    }
+    if (error) {
+       return "Could not inspect '" + path + "' (" + error.message() + ").";
+    }
+    if (fs::is_directory(status)) {
+       return "Path '" + path + "' is a directory. Choose a regular file.";
+    }
+    if (!fs::is_regular_file(status)) {
+       return "Path '" + path + "' is not a regular file.";
+    }
+    input.reset(std::fopen(path.c_str(), "rb"));
+    if (!input) {
+       return "Could not open '" + path + "' for reading.";
+    }
+    return {};
+}
+} // namespace
+bool ComparisonResult::identical() const {
+  return error.empty() && differingBytes == 0 && extraTrailingBytes == 0;
+}
+ComparisonResult compareFiles(const std::string& firstPath, const std::string& secondPath) {
+  ComparisonResult result;
+  InputFile first(nullptr, &std::fclose);
+  InputFile second(nullptr, &std::fclose);
+    result.error = openInput(firstPath, first);
+    if (!result.error.empty()) {
+       return result;
+    }
+    result.error = openInput(secondPath, second);
+    if (!result.error.empty()) {
+       return result;
+    }
+    std::array<unsigned char, blockSize> firstBytes;
+    std::array<unsigned char, blockSize> secondBytes;
+    while (true) {
+       const std::size_t firstCount = std::fread(firstBytes.data(), 1, firstBytes.size(), first.get());
+      const std::size_t secondCount = std::fread(secondBytes.data(), 1, secondBytes.size(), second.get());
+       if (std::ferror(first.get())) {
+          result.error = "Could not read bytes from '" + firstPath + "'.";
+          return result;
+       }
+       if (std::ferror(second.get())) {
+          result.error = "Could not read bytes from '" + secondPath + "'.";
+          return result;
+       }
+       if (firstCount == 0 && secondCount == 0) {
+          break;
+       }
+        result.firstSize += firstCount;
+        result.secondSize += secondCount;
+        const std::size_t sharedCount = std::min(firstCount, secondCount);
+        for (std::size_t index = 0; index < sharedCount; ++index) {
+           if (firstBytes[index] != secondBytes[index]) {
+              ++result.differingBytes;
+           }
+        }
+    }
+    result.extraTrailingBytes = std::max(result.firstSize, result.secondSize)
+                     - std::min(result.firstSize, result.secondSize);
+    return result;
+}

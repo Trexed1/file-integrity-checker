@@ -2,31 +2,41 @@
 
 ## Current milestone
 
-The intermediate C++17 prototype and submission summary are complete on `feature/intermediate-prototype`. The setup scaffold is already merged into `main`. The prototype, demo checks, and PDF are ready for review. There are no known blockers.
+The working C++17 prototype and prototype PDF are present. Detailed comparison is complete and tested locally. Tyler confirmed that he switched to `feature/final-cli`. The SHA-256, report export, and demo drafts are ready for individual milestone reviews.
 
 ## Latest changes
 
-- `src/main.cpp` handles arguments and terminal output. `src/comparison.hpp` and `src/comparison.cpp` define and implement read-only binary comparison with structured results.
-- `examples/` contains eight small fixtures. `examples/README.md` records their exact contents, the demo commands, and expected and observed results.
-- `README.md` documents the prototype, build, and demo. `docs/PLAN.md` records milestone status and the final deliverables.
-- `docs/INTERMEDIATE.md` and `docs/intermediate_submission.pdf` contain matching one-page submission text. The partner name is recorded as TODO.
+- `src/main.cpp` shows the first 20 changed offsets in both terminal output and the exported report. It displays the omitted row count when needed. The comparison core computes all byte, bit, and trailing-byte totals.
+- `src/fingerprint.*` drafts SHA-256 calculation and saved fingerprint validation using OpenSSL. `src/file_io.*` shares binary input handling and publishes complete text files to new destinations without overwriting existing paths.
+- `examples/demo.sh`, the two BMP fixtures, and `examples/make_bmp.py` provide a repeatable local demo. `README.md` and `examples/README.md` explain the draft build, expected results, and positional offset limitation.
+- `docs/intermediate_submission.pdf` is the one-page intermediate submission for Tyler Rex and James Clarke. It includes Tyler's terminal screenshot of the one-byte edit below the written test results. `docs/INTERMEDIATE.md` is the matching editable source and references `docs/User attachment.png`.
+- `docs/final_project_i_prototype.pdf` is the longer prototype record with selectable code and captured test output. `docs/final_project_i_prototype.txt` is its editable source.
+- `AGENTS.md` records Tyler's manual Git workflow.
 
 ## Checks
 
-- `git status --short --branch` showed a clean `feature/intermediate` at the setup merge commit. `git merge-base --is-ancestor setup/project-scaffold main` confirmed the merge. `git branch -m feature/intermediate-prototype` renamed that branch in place.
-- `c++ --version` identified Apple Clang 16.0.0 on arm64 macOS. `mkdir -p build` and `c++ -std=c++17 -Wall -Wextra -pedantic src/main.cpp src/comparison.cpp -o build/file-integrity-checker` succeeded without warnings.
-- A `python3` harness ran the eight commands in `examples/README.md`. Each exit code and every line of output matched expectations. Reading all eight fixtures before and after confirmed their byte contents stayed unchanged.
-- Seven additional CLI checks passed. Zero, one, and three arguments returned usage and code `2`. A multi-block pair, in both input orders, reported 3 differing and 4,097 trailing bytes. A file with its read permissions removed and a named pipe both returned clear errors and code `1`. The permission check exercised failure to open; a failure after a successful open was not induced in the local filesystem checks.
-- Swift with macOS Core Text and Core Graphics generated the PDF. `pdfinfo`, `pdffonts`, and Poppler's text and layout extraction confirmed one Letter page, embedded Times New Roman Regular at 12 points, black text within one-inch margins, and matching Markdown text. A 150 DPI `pdftoppm` render was visually checked for clipping and overflow.
-- `git diff --check` passed.
+- The C++17 build command in `README.md` passed without warnings with Apple Clang 16.0.0 and OpenSSL 4.0.3.
+- A temporary `python3` harness verified six display-limit cases. It covered 19, 20, and 21 differing bytes, 31 differences and three trailing bytes in either order, and extra trailing bytes alone. The 31-difference report showed 20 rows, 11 omitted rows, and 248 changed bits. Terminal output and the exported report matched, and the inputs kept their original bytes.
+- A temporary `python3` harness checked 28 CLI cases plus concurrent report publication. It covered empty, unequal, and binary inputs, offsets across block boundaries, matching and malformed fingerprints, an independent SHA-256 calculation, destination protection, and preservation of demo input bytes.
+- `sh examples/demo.sh` passed. The demo found one changed bit at text offset 5 and BMP offset 56. Saved fingerprint verification matched the trusted BMP and returned a mismatch for the modified one. The exported BMP report matched terminal output.
+- For the revised intermediate submission, the checkpoint source and fixtures supported the implementation and test descriptions. A `python3` replay reproduced all nine recorded test outputs and exit statuses. `pdfinfo`, `pdffonts`, and Poppler extraction confirmed one Letter page, a clickable repository link, embedded 12-point Times New Roman, one-inch margins, single spacing, and matching editable text. The final page was rendered and inspected.
+- After adding the terminal screenshot, `pdfimages` confirmed the original image dimensions in the updated PDF. `pdfinfo` and text extraction confirmed one page, a clickable repository link, and matching editable text. The rendered page showed the full, legible screenshot within the margins.
+- The three source files extracted from the longer prototype PDF built in a temporary directory and reproduced the same checkpoint results.
+- Earlier prototype checks covered a file with read permissions removed and a named pipe. A forced failure after opening a file remains untested.
 
 ## Decisions and next task
 
-The core opens each file in binary read mode, counts shared-offset differences in two 4,096-byte buffers, and subtracts file sizes to find the trailing count. Input buffering stays constant as file sizes grow. Exit code `0` means a comparison completed, `1` means an input error, and `2` means incorrect arguments.
+Review SHA-256 verification next. Walk through binary block hashing, accepted fingerprint formats, match and mismatch exit codes, and what makes a baseline trustworthy. Then review report content and limitations, followed by the reproducible demo. Tyler wants to review with his partner before committing or pushing.
 
-The next milestone is detailed output. Track each differing byte's offset, show both byte values in hexadecimal, binary, and readable ASCII, and count changed bits with XOR while keeping file processing independent of terminal output.
+Final materials still need five slides, a five-page report with editable source, and a timed two-person demo script around 4 minutes 30 seconds. A finished recording is a separate deliverable. Whether a code appendix counts toward the five report pages is open.
 
 ## Recent work
 
-- 2026-12-05 — Implemented the intermediate comparison, verified 15 CLI scenarios, and created and checked the submission summary and PDF.
-- 2026-12-03 — Added the setup scaffold and verified the build, output, and ignore rules. The setup branch later merged into `main` through PR #1.
+- 2026-12-06 — Added Tyler's terminal screenshot to the one-page intermediate PDF and verified the embedded image and rendered layout.
+- 2026-12-06 — Expanded the one-page intermediate submission for Tyler Rex and James Clarke with concrete implementation details, test evidence, and limitations. Verified the revised PDF and checkpoint results.
+- 2026-12-06 — Updated and verified the plain checkpoint submission for James Clarke and Tyler Rex, and saved its editable source.
+- 2026-12-06 — Completed and tested the 20-row detail display limit in the terminal and exported report.
+- 2026-12-06 — Drafted and tested detail, fingerprint, report, and demonstration code. Recorded the manual Git workflow and the next milestone.
+- 2026-12-06 — Built and verified the Final Project I Prototype PDF with complete selectable source and fresh test evidence.
+- 2026-12-05 — Implemented the intermediate comparison, verified 15 CLI scenarios, and created the short submission summary.
+- 2026-12-03 — Added the setup scaffold and verified the build, output, and ignore rules.

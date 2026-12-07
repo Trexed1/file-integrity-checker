@@ -1,13 +1,17 @@
-Tyler Rex and TODO (partner), CS 240, File Integrity Checker
+Tyler Rex and James Clarke, CS 240, File Integrity Checker
 
-Files can change even when they look the same on screen. We propose a terminal tool that compares files directly so a user can tell whether their contents have changed.
+A configuration file can keep the same name and size after a setting is edited. That matters if a program uses the file to decide how to run. In cybersecurity, comparing the actual contents with a known version is one way to check file integrity. That can reveal changes a quick look misses.
 
-Our intermediate C++17 prototype accepts two file paths and reads each regular file in binary mode with read-only access. It reports both sizes, whether the contents match, how many bytes differ at shared positions, and how many extra bytes follow the shorter file. It handles empty files, displays usage help, and gives clear input errors.
+We are building a C++17 program that runs in the terminal. We give it the path to a trusted original and the path to the file we want to check. It compares bytes at matching offsets and reports whether the files match and how large they are. It counts differing bytes at shared positions and counts extra trailing bytes separately.
 
-The project applies CS 240 concepts including binary file I/O, byte values, and offsets. Comparing bytes at the same offset lets us see changes that a text or image viewer might hide. In cybersecurity, this is a way to check file integrity against a trusted reference. Determining the reason for a change takes other evidence.
+The checkpoint prototype opens both inputs for reading in binary mode. It reads up to 4,096 bytes from each file at a time, keeps a running total of the bytes it reads, and counts one difference for each unequal pair. Once it reaches the end of both files, it subtracts the smaller size from the larger one to count trailing bytes. Reading in blocks keeps memory use for the file contents steady as the files grow.
 
-We built the prototype and verified all eight required checks. The same-size text edit produced one differing byte, the longer text example produced four trailing bytes, and the binary pair with zero bytes and values above 127 produced one differing byte. Identical and empty inputs produced the expected counts. Missing files and directories produced clear errors. The demo inputs stayed byte-for-byte unchanged.
+In CS 240, we learned how bytes represent data. Binary input lets us work directly with those bytes, and an offset tells us where a byte sits in the file, starting at zero. For the final version, we plan to show differing values in hexadecimal and printable ASCII so users can read the numeric value and any character it represents. Bitwise XOR will mark which bits differ.
 
-Next we will show detailed differences, count changed bits with XOR, verify files against a saved SHA-256 fingerprint, and export a text report.
+We compared two copies of the original and got a match with zero differing bytes. Changing mode=on to mode=On kept both files at eight bytes and produced one differing byte. In another test, we added x=1 followed by a newline. The original eight bytes still matched, and the program counted the four added bytes separately. It also gave clear errors for a missing file and for a directory supplied as input.
 
-Our project repository is https://github.com/Trexed1/file-integrity-checker.
+![Terminal output showing one differing byte and zero extra trailing bytes](<User attachment.png>)
+
+For the final submission, we plan to report individual differences and total the changed bits. We also plan to verify files against a saved SHA-256 fingerprint and export a text report. An insertion in the middle of a file shifts the later offsets, so one insertion can produce many reported differences. We need a trusted reference to judge whether a file still matches the version we expect. A mismatch shows that contents differ. Determining whether a change was malicious takes other evidence.
+
+https://github.com/Trexed1/file-integrity-checker

@@ -1,6 +1,6 @@
 # File Integrity Checker
 
-File Integrity Checker is a CS 240 final project for checking whether two files have the same contents. The intermediate prototype runs in the terminal and compares any two readable regular files as raw bytes, regardless of extension.
+File Integrity Checker is a CS 240 terminal program that compares two regular files byte by byte and verifies a file against a trusted SHA-256 fingerprint. It works with readable regular files regardless of extension.
 
 ## CS 240 and cybersecurity
 
@@ -10,47 +10,60 @@ File integrity checks help determine whether contents changed. Determining inten
 
 ## Features
 
-**Implemented.** The checker opens two input files read-only and reports both sizes, whether the contents match, the count of differing bytes at shared offsets, and the count of extra trailing bytes. It accepts empty files and reports usage and input errors.
-
-**Planned.** Report individual changed offsets and byte values in hexadecimal, binary, and readable ASCII. Count changed bits with XOR, verify a file against a saved SHA-256 fingerprint, and export a text report. See [the milestone plan](docs/PLAN.md).
+- **Compare.** Show the first 20 changed offsets with both byte values in hexadecimal, binary, and printable ASCII, plus the XOR mask and its bit count. The terminal and exported report show the same rows. The summary counts all differing bytes, all changed bits at shared offsets, and any extra trailing bytes.
+- **Hash and verify.** Use OpenSSL to calculate SHA-256, save a baseline, and check a file against that baseline.
+- **Export.** Write the comparison output to a new text report. Report and fingerprint destinations need an existing parent directory on a filesystem that supports hard links, such as APFS or ext4. The checker publishes completed files and refuses to overwrite an existing destination.
 
 ## Build and run
 
-From the repository root, run these commands in order. The prototype was verified with Apple Clang 16.0.0 on macOS and uses only the C++ standard library.
+Install a C++17 compiler, OpenSSL development headers and libraries, and `pkg-config`. On macOS with Homebrew, run `brew install openssl pkg-config` if needed. On Debian or Ubuntu, the packages are `g++ libssl-dev pkg-config`. The build was verified with Apple Clang 16.0.0 and OpenSSL 4.0.3 on arm64 macOS.
 
 ```sh
 mkdir -p build
-c++ -std=c++17 -Wall -Wextra -pedantic src/main.cpp src/comparison.cpp -o build/file-integrity-checker
-./build/file-integrity-checker examples/original.txt examples/modified.txt
+c++ -std=c++17 -Wall -Wextra -pedantic \
+  src/main.cpp src/comparison.cpp src/file_io.cpp src/fingerprint.cpp \
+  $(pkg-config --cflags --libs libcrypto) -o build/file-integrity-checker
+./build/file-integrity-checker compare examples/original.txt examples/modified.txt
 ```
 
-Expected output
+The example below changes lowercase `o` to uppercase `O` at offset 5.
 
 ```text
+Offset 5: 0x6F 01101111 'o' -> 0x4F 01001111 'O' | XOR 0x20 | Changed bits 1
 First file (examples/original.txt): 8 bytes
 Second file (examples/modified.txt): 8 bytes
 Contents: different
 Differing bytes in shared range: 1
 Extra trailing bytes: 0
+Changed bits in shared range: 1
 ```
 
-The program exits with code `0` after a completed comparison, whether the files match or differ. Input errors use `1`, and incorrect arguments use `2`.
+The original two-path invocation also works. Exit status `0` means a completed comparison, successful hash, or matching fingerprint. Status `1` means an input or output error, `2` means incorrect arguments, and `3` means a valid fingerprint mismatch.
 
-The algorithm reads up to 4,096 bytes from each file at a time and uses two fixed buffers totaling 8 KiB, plus standard I/O overhead. Memory for the file contents stays constant as the files grow. The checker reads both inputs through the end, so larger files take longer. Keep the inputs stable during the comparison.
+The comparison reads up to 4,096 bytes from each file at a time and uses two fixed input buffers totaling 8 KiB plus I/O overhead. Runtime grows with the total number of input bytes. When more than 20 bytes differ at shared offsets, the output shows how many detail rows were omitted. XOR counts use only offsets shared by both files. Offsets are byte positions within a file, so an insertion in the middle can shift later bytes and produce a run of differences. Keep inputs stable while the program reads them.
 
-## Short demo
+## Reproducible demo
 
 ```sh
-./build/file-integrity-checker examples/original.txt examples/identical.txt
-./build/file-integrity-checker examples/original.txt examples/extended.txt
-./build/file-integrity-checker examples/bytes-a.bin examples/bytes-b.bin
+sh examples/demo.sh
 ```
 
-- The identical text files each have 8 bytes and both difference counts are zero.
-- The extended text file has 12 bytes. All 8 shared bytes match, with 4 extra trailing bytes.
-- The binary files each have 5 bytes and differ at one shared offset, with zero trailing bytes.
+The demo compares text and BMP inputs, exports a BMP comparison report, saves a fingerprint from the original BMP, and checks both BMPs against it. It prints the directory containing the report and fingerprint. Each run creates a fresh directory under `reports/`.
 
-The [example notes](examples/README.md) list fixture contents and expected versus observed results, including empty inputs and errors.
+To run the steps individually, use a new output directory:
+
+```sh
+mkdir -p reports
+demo_dir=$(mktemp -d reports/manual.XXXXXX)
+./build/file-integrity-checker compare examples/original.bmp examples/modified.bmp --report "$demo_dir/bmp.txt"
+./build/file-integrity-checker hash examples/original.bmp --save "$demo_dir/original.sha256"
+./build/file-integrity-checker verify examples/original.bmp "$demo_dir/original.sha256"
+./build/file-integrity-checker verify examples/modified.bmp "$demo_dir/original.sha256"
+```
+
+Save fingerprints from a known-good file and keep the baseline in a trusted location. A fingerprint file contains 64 hexadecimal digits and may end with a newline. The checker accepts uppercase and lowercase digits.
+
+See the [fixture and verification notes](examples/README.md) and the [project plan](docs/PLAN.md).
 
 ## Partner workflow
 
