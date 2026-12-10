@@ -17,9 +17,9 @@ Read this file, [AGENTS.md](AGENTS.md), [README.md](README.md), and [the milesto
 
 ## Current state
 
-- **Git, from Tyler's output on December 9, 2026:** He is on `feature/drag-drop-gui`. Before this session's work, `HANDOFF.md` was modified and `docs/LLM_HANDOFF.md` was untracked. His output does not confirm that `feature/final-cli` was pushed to GitHub. Check that before opening the CLI pull request (base `main`, compare `feature/final-cli`).
+- **Git, from Tyler's output on December 10, 2026:** `feature/drag-drop-gui` is at `76a081e` ("Add C++ wxWidgets drag-and-drop GUI with SHA-256 and saved reports"), after `e330dfa`, and both are pushed and tracking `origin/feature/drag-drop-gui`. `feature/final-cli` is at `4168670` and is on GitHub, tracking `origin/feature/final-cli`. The working tree was clean before the final-submission work. Nothing has been merged into `main` yet as far as Tyler's output shows.
 - **CLI:** Complete and tested. It handles comparison with byte and bit details, SHA-256 hashing and verification, report export, and the repeatable demo.
-- **Desktop GUI:** The core C++ wxWidgets window works and passed automated checks. Tyler still needs to try real drag and drop. The remaining features are for James (see Next steps). Tyler decided the project stays C++ only, so an earlier SwiftUI draft was removed before any commit. There is no website for now.
+- **Desktop GUI:** Feature-complete and passing automated window checks. It has drag and drop, Choose File, Compare on a worker thread with a spinner, a colored banner, SHA-256 for each file, Save Report, Clear, a status bar, and system colors for dark mode. On December 10 Tyler said James was busy and asked for all remaining GUI work to be finished. Only Tyler's hands-on check of real dragging is left. The project stays C++ only. An earlier SwiftUI draft was removed before any commit, and there is no website for now.
 - **Cleanup on December 9:** Examples are grouped by file type. Course submissions are in `docs/course/`. The contents of `docs/LLM_HANDOFF.md` and `docs/GUI_HANDOFF.md` were merged into this file. The old copies remain until Tyler approves deleting them. Old generated reports were deleted. `reports/` holds only ignored demo output from December 9. The course records in `docs/course/` keep the example paths that were used when they were written.
 
 ## Source layout
@@ -29,7 +29,8 @@ Read this file, [AGENTS.md](AGENTS.md), [README.md](README.md), and [the milesto
 - `src/comparison.*` provides `compareFiles()` without terminal I/O. It reads two 4,096-byte blocks at a time, counts unequal bytes at matching offsets, counts set bits in each XOR mask, and counts extra trailing bytes separately. An optional visitor receives each `ByteDifference`.
 - `src/fingerprint.*` streams SHA-256 through OpenSSL EVP and validates saved fingerprints: exactly 64 hex digits in either case, with an optional LF or CRLF line ending.
 - `src/file_io.*` shares the regular-file checks and read-only binary open. `NewTextFile` writes to a temporary neighbor, then publishes the finished file with a hard link. It refuses an existing destination.
-- `gui/` is the wxWidgets window. `gui_app.cpp` starts the app. `main_window.*` lays out the two zones, the Clear and Compare buttons (Return presses Compare), the colored banner (green for identical, red for different, orange for a problem), and a read-only monospace details box. It calls `describeComparison()` directly, so it never runs the CLI program. `drop_zone.*` is a panel with a `wxFileDropTarget` and a Choose File button using `wxFileDialog`. It accepts one existing regular file, rejects folders, missing paths, and multi-file drops, and stores paths as UTF-8. The comparison runs on the window's thread under `wxBusyCursor`.
+- `gui/` is the wxWidgets window. `gui_app.cpp` starts the app. `main_window.*` defines `runChecks()`, which has no wxWidgets calls: it runs `describeComparison()`, then `hashFile()` on each file. The window runs it on a `std::thread` and hands the result back with `CallAfter`, because only the window's thread may change controls. While a comparison runs, the zones and buttons are locked. On close, the window joins the worker, and `showOutcome()` ignores a result that arrives after the window began closing. The window also has the Clear, Save Report..., and Compare buttons (Return presses Compare), the colored banner (green identical, red different, orange problem), a read-only monospace details box, and a status bar. `saveReportTo()` writes the last report with `NewTextFile`, so it refuses existing files just like `--report`. `drop_zone.*` is a panel with a `wxFileDropTarget` and a Choose File button using `wxFileDialog`. It shows the file's name, size, and SHA-256 on two lines of 32 digits. It accepts one existing regular file, rejects folders, missing paths, and multi-file drops, and stores paths as UTF-8. It draws its border with system colors.
+- `build.sh` builds both programs into `build/`. It skips the GUI with a message when `wx-config` is missing.
 - `examples/` contains `text/`, `bmp/`, `json/`, `wav/`, and `edge-cases/`, plus `demo.sh` and `make_bmp.py`. [examples/README.md](examples/README.md) lists the expected results.
 
 ## Build and run
@@ -38,22 +39,34 @@ The CLI needs a C++17 compiler, OpenSSL headers and libraries, and `pkg-config`.
 
 ```sh
 cd "/Users/trexed/Desktop/file-integrity-checker"
-mkdir -p build
-c++ -std=c++17 -Wall -Wextra -pedantic \
-  src/main.cpp src/comparison.cpp src/file_io.cpp src/fingerprint.cpp src/report_format.cpp \
-  $(pkg-config --cflags --libs libcrypto) -o build/file-integrity-checker
+sh build.sh
 sh examples/demo.sh
-c++ -std=c++17 -Wall -Wextra -pedantic -Isrc \
-  gui/gui_app.cpp gui/main_window.cpp gui/drop_zone.cpp \
-  src/comparison.cpp src/file_io.cpp src/fingerprint.cpp src/report_format.cpp \
-  $(wx-config --cxxflags --libs) $(pkg-config --cflags --libs libcrypto) \
-  -o build/file-integrity-gui
 ./build/file-integrity-gui
 ```
+
+The full manual build commands are in [README.md](README.md).
 
 CLI exit status `0` means a completed comparison, a successful hash, or a matching fingerprint. Status `1` is an input or output error, `2` is a usage error, and `3` is a fingerprint mismatch.
 
 ## Checks
+
+### December 10, 2026: finished GUI
+
+- `sh build.sh` built both programs from scratch without warnings.
+- A temporary wxWidgets test program created the real `MainWindow` without showing it and ran its event loop. It offered files through `DropZone::acceptFiles()` and pressed buttons with real button events. All 107 checks passed:
+  - Compare and Save Report started disabled, and saving before comparing was refused.
+  - A folder, two files at once, and a missing file each gave an orange banner.
+  - Nine comparisons each gave the expected banner sentence and color: text, BMP, JSON, WAV, identical, trailing bytes, two empty files, paths with spaces, and 31 differences plus 3 trailing bytes. For each one, the details matched `compare` output, both SHA-256 values matched `shasum -a 256`, and the saved report matched the CLI's `--report` file byte for byte.
+  - The controls were locked and drops ignored while comparing.
+  - Saving over an existing report or onto an input file was refused, and the input was unchanged.
+  - Changing a file cleared the banner, the hashes, and Save Report. Clear reset both zones.
+  - A file deleted after it was chosen gave an orange problem banner.
+  - During a 256 MB comparison, the event loop kept running (254 turns in 1.44 seconds) and the spinner ran and then stopped.
+  - Closing the window during a comparison closed cleanly. Before the fix, this case crashed with `thread::join failed`. `showOutcome()` now checks `joinable()` and `IsBeingDeleted()`.
+- The 24-case CLI regression still matched the December 9 baseline. `sh examples/demo.sh` passed, and all 14 example files kept their bytes.
+- `./build/file-integrity-gui` launched and stayed running with no console output until it was stopped.
+- **Not verified:** real drag from Finder, the Choose File and Save Report dialogs, the window's appearance in light and dark mode, and Return pressing Compare. These need a person at the screen.
+- **Sync note:** after the assistant deleted and rebuilt the binaries in `build/`, copies named `file-integrity-checker 2` and `file-integrity-gui 2` reappeared. They were the deleted builds, likely restored by something syncing the Desktop folder. They were removed. No duplicates exist elsewhere.
 
 ### December 9, 2026: GUI and cleanup
 
@@ -81,20 +94,38 @@ CLI exit status `0` means a completed comparison, a successful hash, or a matchi
 - **Report content:** design, implementation, testing, CS 240 concepts, limitations, and each partner's confirmed contributions. Ignore CS 210 rubric wording. It is unconfirmed whether a code appendix counts toward the five pages.
 - **PDF style:** Times New Roman, 12 point, one-inch margins, single spacing, left-aligned black on white, with names, course, and project as plain text at the top. No headings, headers, footers, page numbers, cover page, or decoration. Keep the editable source beside the PDF, and render and inspect every page.
 
+## Final submission (CS 240 Part II)
+
+Requirements Tyler pasted on December 10:
+- **Repository:** finished source, a README explaining how to run it, and results from at least 10 tests covering normal and edge cases.
+- **Demo video:** five minutes or less, showing two nontrivial examples, each with its input, expected result, and actual result (Route 2: scenarios).
+- **Slides:** five slides covering the goal, design, implementation, demo results, and lessons learned.
+- **Report:** five pages covering what we built, how it works, testing, and limitations. Each contributor describes their contribution, one lesson, and one future improvement, and outside sources are acknowledged.
+
+Status:
+- **Tests:** `tests/run_tests.sh` (27 CLI tests, all pass; a deliberately wrong expectation was confirmed to FAIL with exit status 1). `tests/run_gui_tests.sh` builds and runs `tests/gui_test.cpp` (76 checks, all pass). `docs/TEST_RESULTS.md` lists each test's input, expected result, and actual result, and the two demo examples.
+- **Report:** `docs/final/report.md` is the source and `docs/final/report.pdf` is generated by `docs/final/make_report_pdf.py` (needs `reportlab`; the assistant used a scratch virtual environment). It is 3,186 words, 5 Letter pages (the fifth about half full), with only Times New Roman 12 pt embedded and one-inch margins, and its text matches the source word for word. Every page was rendered and inspected.
+- **Contributions (Tyler confirmed on December 10):**
+  - Tyler directed the AI-built code, did the testing and demo, ran the GitHub workflow, and prepared the intermediate submission.
+  - James reviewed the CLI code, planned the GUI, helped with the intermediate submission, and works on the video and slides.
+- **Lessons and future improvements:** drafted by the assistant at Tyler's request. Tyler and James must confirm them.
+- **Video:** James does the intro and Example 1 (JSON settings file), Tyler does Example 2 (BMP plus fingerprint) and the wrap-up. The script is `docs/final/demo_script.md`, and its terminal commands were run as written.
+- **Slides:** a five-slide Claude Slides deck in Tyler's account, "File Integrity Checker final presentation". It was not previewed, because Playwright is not installed. `docs/final/slides_outline.md` mirrors its content.
+- **The report and test results say the demo video shows real dragging and the dialogs.** That is true only once the video is recorded that way.
+
 ## Next steps
 
-1. **Tyler:** build and open the GUI. Drag in the text pair (offset 5) and the BMP pair (offset 56), try identical files, a folder, and a file with spaces in its name, and use Choose File once.
-2. **Tyler:** commit this work on `feature/drag-drop-gui`, and confirm whether `feature/final-cli` reached GitHub. Delete `docs/LLM_HANDOFF.md` and `docs/GUI_HANDOFF.md` if he approves, since their contents are in this file.
-3. **James, GUI features left for him:**
-   - Show each file's SHA-256 under its name. Call `hashFile()` from `src/fingerprint.hpp`, which is already linked into the GUI build.
-   - Add a **Save Report...** button after a comparison. Use `wxFileDialog` with `wxFD_SAVE`, then `NewTextFile` from `src/file_io.hpp` with `ComparisonReport::text`. That refuses to overwrite and matches `--report`.
-   - Visual polish: spacing, an icon in each zone, and colors that also look right in dark mode.
-   - Optional: run large comparisons on a worker thread so the window never pauses.
-4. Final slides, report, and demo script.
-5. Optional: a standalone app for another computer. It needs packaging that bundles wxWidgets and OpenSSL. The same C++ code builds on Windows and Linux with wxWidgets installed.
+1. Tyler and James review the drafted lessons in `docs/final/report.md` and on slide 5, edit if needed, and regenerate the PDF with `python3 docs/final/make_report_pdf.py`.
+2. Look through the deck, then download it as PowerPoint or PDF.
+3. Record the video from `docs/final/demo_script.md` (5:00 or less).
+4. Commit on a new `feature/final-submission` branch, push, and merge the CLI, GUI, and final-submission pull requests into `main`, so the GitHub link shows the final code.
+5. Submit the GitHub link, the video link, the slides, and the report PDF.
+6. Optional: a standalone app for another computer.
 
 ## Recent work
 
+- 2026-12-10: Prepared the final submission: CLI test script (27) and repo GUI test (76), `docs/TEST_RESULTS.md`, the README test and credits sections, the five-page report PDF and source, the demo script, and the five-slide deck with its outline.
+- 2026-12-10: Finished the GUI: SHA-256 per file, Save Report, worker thread with spinner, status bar, system colors, file sizes, and `build.sh`. Fixed a crash when the window closed during a comparison. Verified with 107 automated window checks.
 - 2026-12-09: Built the core C++ wxWidgets drag-and-drop GUI on the shared `describeComparison()` core, and verified it with automated window checks. Confirmed CLI output was unchanged. Reorganized examples and docs, and merged the handoff files. A SwiftUI draft was removed at Tyler's request.
 - 2026-12-09: Wrote the full handoff for a new assistant.
 - 2026-12-07: Added and verified JSON and WAV example pairs, and wrote James's desktop brief.
