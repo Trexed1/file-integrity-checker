@@ -7,8 +7,9 @@
 #include <string>
 
 // A box that accepts one file, either dragged in from Finder or picked with
-// the Choose File button. It draws a dashed border that turns blue while a
-// file is dragged over it.
+// the Choose File button. It shows the file's name and size, and its SHA-256
+// after a comparison. The dashed border turns solid while a file is dragged
+// over it.
 class DropZone : public wxPanel {
 public:
     DropZone(wxWindow* parent, const wxString& title);
@@ -22,6 +23,10 @@ public:
     bool acceptFiles(const wxArrayString& paths);
     void setHighlighted(bool highlighted);
 
+    // Shows a 64-digit SHA-256 on two lines, or a message when hashing failed.
+    void showFingerprint(const std::string& digest, const std::string& error);
+    void hideFingerprint();
+
     // The main window sets these to hear about new files and problems.
     std::function<void()> onChange;
     std::function<void(const wxString&)> onProblem;
@@ -32,6 +37,9 @@ private:
 
     wxString title;
     wxStaticText* fileLabel;
+    wxStaticText* sizeLabel;
+    wxStaticText* fingerprintLabel;
+    wxButton* chooseButton;
     std::string selectedPath;
     bool isHighlighted = false;
 };

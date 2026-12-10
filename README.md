@@ -13,11 +13,13 @@ File integrity checks help determine whether contents changed. Determining inten
 - **Compare.** Show the first 20 changed offsets with both byte values in hexadecimal, binary, and printable ASCII, plus the XOR mask and its bit count. The terminal and exported report show the same rows. The summary counts all differing bytes, all changed bits at shared offsets, and any extra trailing bytes.
 - **Hash and verify.** Use OpenSSL to calculate SHA-256, save a baseline, and check a file against that baseline.
 - **Export.** Write the comparison output to a new text report. Report and fingerprint destinations need an existing parent directory on a filesystem that supports hard links, such as APFS or ext4. The checker publishes completed files and refuses to overwrite an existing destination.
-- **Desktop window.** Drag two files into the window, or choose them with a button, and click **Compare**. A colored banner summarizes the result above the same details the terminal prints.
+- **Desktop window.** Drag two files into the window or choose them with a button, then click **Compare**. A colored banner summarizes the result above the same details the terminal prints. Each file's SHA-256 appears under its name, and **Save Report...** writes the details to a new file.
 
 ## Build and run
 
 Install a C++17 compiler, OpenSSL development headers and libraries, and `pkg-config`. On macOS with Homebrew, run `brew install openssl pkg-config` if needed. On Debian or Ubuntu, the packages are `g++ libssl-dev pkg-config`. The build was verified with Apple Clang 16.0.0 and OpenSSL 4.0.3 on arm64 macOS.
+
+The quickest way to build is `sh build.sh`. It builds the terminal program and, if wxWidgets is installed, the desktop window into `build/`. To build the terminal program by hand:
 
 ```sh
 mkdir -p build
@@ -64,9 +66,10 @@ demo_dir=$(mktemp -d reports/manual.XXXXXX)
 
 ## Desktop window
 
-The desktop window is C++17 and uses [wxWidgets](https://www.wxwidgets.org/) 3.2 or later. It was verified with wxWidgets 3.3.4 on macOS. Install it once with `brew install wxwidgets` on macOS or `sudo apt install libwxgtk3.2-dev` on Debian or Ubuntu. Then build and run it from the repository root:
+The desktop window is C++17 and uses [wxWidgets](https://www.wxwidgets.org/) 3.2 or later. It was verified with wxWidgets 3.3.4 on macOS. Install wxWidgets once with `brew install wxwidgets` on macOS or `sudo apt install libwxgtk3.2-dev` on Debian or Ubuntu. Then run `sh build.sh`, or build the window by hand from the repository root:
 
 ```sh
+mkdir -p build
 c++ -std=c++17 -Wall -Wextra -pedantic -Isrc \
   gui/gui_app.cpp gui/main_window.cpp gui/drop_zone.cpp \
   src/comparison.cpp src/file_io.cpp src/fingerprint.cpp src/report_format.cpp \
@@ -75,9 +78,13 @@ c++ -std=c++17 -Wall -Wextra -pedantic -Isrc \
 ./build/file-integrity-gui
 ```
 
-The window has two drop zones, **Trusted original** and **File to check**. Drag a file onto each one, or use **Choose File...**, then click **Compare** or press Return. A green banner means the files are identical, red means they differ, and orange means a problem such as a folder or a missing file. The details panel shows the same text the terminal prints. **Clear** empties both zones. Close the window to quit.
+1. Drag a file onto **Trusted original** and another onto **File to check**, or use **Choose File...** in either box. Each box shows the file's name and size.
+2. Click **Compare** or press Return. A spinner runs while the files are read.
+3. The banner shows the result. Green means identical, red means different (with the counts and the first changed offset), and orange means a problem, such as a folder or a missing file. Each box shows its file's SHA-256, and the details panel shows the same text as `compare` in the terminal.
+4. **Save Report...** writes those details to a new text file, exactly like `--report`. It never replaces an existing file.
+5. **Clear** empties both boxes. Close the window to quit.
 
-The window calls `describeComparison()` from `src/report_format.cpp` directly, the same function the terminal program uses, so the two always agree. It reads the files read-only and never changes them. The comparison runs on the window's thread with a busy cursor. That is instant for the examples, but a very large file pauses the window until it finishes.
+The window calls the same C++ functions as the terminal program: `describeComparison()` and `oneLineSummary()` from `src/report_format.cpp`, `hashFile()` from `src/fingerprint.cpp`, and `NewTextFile` from `src/file_io.cpp`. A worker thread does the reading, so the window stays responsive with large files, and the controls stay locked until the result arrives. The files are opened read-only and are never changed.
 
 Save fingerprints from a known-good file and keep the baseline in a trusted location. A fingerprint file contains 64 hexadecimal digits and may end with a newline. The checker accepts uppercase and lowercase digits.
 
@@ -95,7 +102,7 @@ HANDOFF.md      Current status, checks, and next steps
 AGENTS.md       Rules for AI coding assistants
 ```
 
-`build/` and `reports/` hold generated files and are not tracked by Git.
+`build.sh` builds both programs. `build/` and `reports/` hold generated files and are not tracked by Git.
 
 ## Partner workflow
 
