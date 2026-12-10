@@ -10,7 +10,7 @@ In CS 240, we learned how bytes represent data. Binary input lets us work direct
 
 We compared two copies of the original and got a match with zero differing bytes. Changing mode=on to mode=On kept both files at eight bytes and produced one differing byte. In another test, we added x=1 followed by a newline. The original eight bytes still matched, and the program counted the four added bytes separately. It also gave clear errors for a missing file and for a directory supplied as input.
 
-![Terminal output showing one differing byte and zero extra trailing bytes](<User attachment.png>)
+![Terminal output showing one differing byte and zero extra trailing bytes](intermediate_screenshot.png)
 
 For the final submission, we plan to report individual differences and total the changed bits. We also plan to verify files against a saved SHA-256 fingerprint and export a text report. An insertion in the middle of a file shifts the later offsets, so one insertion can produce many reported differences. We need a trusted reference to judge whether a file still matches the version we expect. A mismatch shows that contents differ. Determining whether a change was malicious takes other evidence.
 

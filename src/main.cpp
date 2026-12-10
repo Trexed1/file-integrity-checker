@@ -1,45 +1,15 @@
-#include "comparison.hpp"
 #include "file_io.hpp"
 #include "fingerprint.hpp"
+#include "report_format.hpp"
 
-#include <algorithm>
-#include <bitset>
-#include <cstdint>
-#include <iomanip>
 #include <iostream>
-#include <sstream>
+#include <string>
 
 namespace {
-
-constexpr std::uintmax_t maxDifferenceRows = 20;
 
 int reportError(const std::string& message) {
     std::cerr << message << '\n';
     return 1;
-}
-
-std::string hexByte(unsigned char value) {
-    std::ostringstream text;
-    text << "0x" << std::uppercase << std::hex << std::setfill('0') << std::setw(2)
-         << static_cast<unsigned int>(value);
-    return text.str();
-}
-
-std::string asciiByte(unsigned char value) {
-    if (value < 32 || value > 126) {
-        return "[nonprintable]";
-    }
-    std::string text = "'";
-    if (value == '\'' || value == '\\') {
-        text += '\\';
-    }
-    text += static_cast<char>(value);
-    return text + "'";
-}
-
-std::string formatByte(unsigned char value) {
-    return hexByte(value) + " " + std::bitset<8>(value).to_string()
-         + " " + asciiByte(value);
 }
 
 int runComparison(const std::string& first, const std::string& second,
@@ -51,44 +21,12 @@ int runComparison(const std::string& first, const std::string& second,
             return reportError(error);
         }
     }
-    const auto print = [&](const std::string& text) {
-        std::cout << text;
-        report.write(text);
-    };
-    std::uintmax_t displayedRows = 0;
-    const auto showDifference = [&](const ByteDifference& difference) {
-        if (displayedRows >= maxDifferenceRows) {
-            return;
-        }
-        std::ostringstream line;
-        line << "Offset " << difference.offset << ": " << formatByte(difference.first)
-             << " -> " << formatByte(difference.second)
-             << " | XOR " << hexByte(difference.xorMask)
-             << " | Changed bits " << difference.changedBits << '\n';
-        print(line.str());
-        ++displayedRows;
-    };
-    const ComparisonResult result = compareFiles(first, second, showDifference);
-    if (!result.error.empty()) {
-        return reportError(result.error);
+    const ComparisonReport comparison = describeComparison(first, second);
+    if (!comparison.result.error.empty()) {
+        return reportError(comparison.result.error);
     }
-
-    std::ostringstream summary;
-    summary << "First file (" << first << "): " << result.firstSize << " bytes\n"
-            << "Second file (" << second << "): " << result.secondSize << " bytes\n"
-            << "Contents: " << (result.identical() ? "identical" : "different") << '\n'
-            << "Differing bytes in shared range: " << result.differingBytes << '\n'
-            << "Extra trailing bytes: " << result.extraTrailingBytes << '\n'
-            << "Changed bits in shared range: " << result.changedBits << '\n';
-    if (result.extraTrailingBytes != 0) {
-        summary << "Trailing bytes start at offset: "
-                << std::min(result.firstSize, result.secondSize) << '\n';
-    }
-    if (result.differingBytes > displayedRows) {
-        summary << "Additional difference rows omitted: "
-                << result.differingBytes - displayedRows << '\n';
-    }
-    print(summary.str());
+    std::cout << comparison.text;
+    report.write(comparison.text);
     const std::string error = report.publish();
     return error.empty() ? 0 : reportError(error);
 }
