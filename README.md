@@ -1,6 +1,6 @@
 # File Integrity Checker
 
-File Integrity Checker is a CS 240 terminal program that compares two regular files byte by byte and verifies a file against a trusted SHA-256 fingerprint. It works with readable regular files regardless of extension.
+File Integrity Checker is a CS 240 program that compares two regular files byte by byte and verifies a file against a trusted SHA-256 fingerprint. It works with readable regular files regardless of extension. It runs in the terminal, and a desktop window built with wxWidgets adds drag and drop.
 
 ## CS 240 and cybersecurity
 
@@ -13,6 +13,7 @@ File integrity checks help determine whether contents changed. Determining inten
 - **Compare.** Show the first 20 changed offsets with both byte values in hexadecimal, binary, and printable ASCII, plus the XOR mask and its bit count. The terminal and exported report show the same rows. The summary counts all differing bytes, all changed bits at shared offsets, and any extra trailing bytes.
 - **Hash and verify.** Use OpenSSL to calculate SHA-256, save a baseline, and check a file against that baseline.
 - **Export.** Write the comparison output to a new text report. Report and fingerprint destinations need an existing parent directory on a filesystem that supports hard links, such as APFS or ext4. The checker publishes completed files and refuses to overwrite an existing destination.
+- **Desktop window.** Drag two files into the window, or choose them with a button, and click **Compare**. A colored banner summarizes the result above the same details the terminal prints.
 
 ## Build and run
 
@@ -21,17 +22,17 @@ Install a C++17 compiler, OpenSSL development headers and libraries, and `pkg-co
 ```sh
 mkdir -p build
 c++ -std=c++17 -Wall -Wextra -pedantic \
-  src/main.cpp src/comparison.cpp src/file_io.cpp src/fingerprint.cpp \
+  src/main.cpp src/comparison.cpp src/file_io.cpp src/fingerprint.cpp src/report_format.cpp \
   $(pkg-config --cflags --libs libcrypto) -o build/file-integrity-checker
-./build/file-integrity-checker compare examples/original.txt examples/modified.txt
+./build/file-integrity-checker compare examples/text/original.txt examples/text/modified.txt
 ```
 
 The example below changes lowercase `o` to uppercase `O` at offset 5.
 
 ```text
 Offset 5: 0x6F 01101111 'o' -> 0x4F 01001111 'O' | XOR 0x20 | Changed bits 1
-First file (examples/original.txt): 8 bytes
-Second file (examples/modified.txt): 8 bytes
+First file (examples/text/original.txt): 8 bytes
+Second file (examples/text/modified.txt): 8 bytes
 Contents: different
 Differing bytes in shared range: 1
 Extra trailing bytes: 0
@@ -55,15 +56,46 @@ To run the steps individually, use a new output directory:
 ```sh
 mkdir -p reports
 demo_dir=$(mktemp -d reports/manual.XXXXXX)
-./build/file-integrity-checker compare examples/original.bmp examples/modified.bmp --report "$demo_dir/bmp.txt"
-./build/file-integrity-checker hash examples/original.bmp --save "$demo_dir/original.sha256"
-./build/file-integrity-checker verify examples/original.bmp "$demo_dir/original.sha256"
-./build/file-integrity-checker verify examples/modified.bmp "$demo_dir/original.sha256"
+./build/file-integrity-checker compare examples/bmp/original.bmp examples/bmp/modified.bmp --report "$demo_dir/bmp.txt"
+./build/file-integrity-checker hash examples/bmp/original.bmp --save "$demo_dir/original.sha256"
+./build/file-integrity-checker verify examples/bmp/original.bmp "$demo_dir/original.sha256"
+./build/file-integrity-checker verify examples/bmp/modified.bmp "$demo_dir/original.sha256"
 ```
+
+## Desktop window
+
+The desktop window is C++17 and uses [wxWidgets](https://www.wxwidgets.org/) 3.2 or later. It was verified with wxWidgets 3.3.4 on macOS. Install it once with `brew install wxwidgets` on macOS or `sudo apt install libwxgtk3.2-dev` on Debian or Ubuntu. Then build and run it from the repository root:
+
+```sh
+c++ -std=c++17 -Wall -Wextra -pedantic -Isrc \
+  gui/gui_app.cpp gui/main_window.cpp gui/drop_zone.cpp \
+  src/comparison.cpp src/file_io.cpp src/fingerprint.cpp src/report_format.cpp \
+  $(wx-config --cxxflags --libs) $(pkg-config --cflags --libs libcrypto) \
+  -o build/file-integrity-gui
+./build/file-integrity-gui
+```
+
+The window has two drop zones, **Trusted original** and **File to check**. Drag a file onto each one, or use **Choose File...**, then click **Compare** or press Return. A green banner means the files are identical, red means they differ, and orange means a problem such as a folder or a missing file. The details panel shows the same text the terminal prints. **Clear** empties both zones. Close the window to quit.
+
+The window calls `describeComparison()` from `src/report_format.cpp` directly, the same function the terminal program uses, so the two always agree. It reads the files read-only and never changes them. The comparison runs on the window's thread with a busy cursor. That is instant for the examples, but a very large file pauses the window until it finishes.
 
 Save fingerprints from a known-good file and keep the baseline in a trusted location. A fingerprint file contains 64 hexadecimal digits and may end with a newline. The checker accepts uppercase and lowercase digits.
 
 See the [fixture and verification notes](examples/README.md) and the [project plan](docs/PLAN.md).
+
+## Project layout
+
+```text
+src/            C++ core: comparison.*, fingerprint.*, file_io.*, report_format.*, and main.cpp for the terminal
+gui/            wxWidgets desktop window: gui_app.cpp, main_window.*, drop_zone.*
+examples/       Sample file pairs by type, demo.sh, and make_bmp.py
+docs/PLAN.md    Milestone plan
+docs/course/    Intermediate submission and prototype record with their editable sources
+HANDOFF.md      Current status, checks, and next steps
+AGENTS.md       Rules for AI coding assistants
+```
+
+`build/` and `reports/` hold generated files and are not tracked by Git.
 
 ## Partner workflow
 
@@ -76,6 +108,6 @@ See the [fixture and verification notes](examples/README.md) and the [project pl
 ## Authors and AI assistance
 
 - Tyler Rex
-- Partner name TODO
+- James Clarke
 
 Both students review AI-assisted work and make sure they can explain the important code and decisions.
