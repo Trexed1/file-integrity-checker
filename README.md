@@ -90,13 +90,26 @@ Save fingerprints from a known-good file and keep the baseline in a trusted loca
 
 See the [fixture and verification notes](examples/README.md) and the [project plan](docs/PLAN.md).
 
+## Tests
+
+```sh
+sh build.sh
+sh tests/run_tests.sh        # 27 terminal program tests: normal cases, edge cases, errors, SHA-256, reports
+sh tests/run_gui_tests.sh    # 76 automated desktop window checks (needs wxWidgets)
+```
+
+Each test prints `PASS` or `FAIL`, and the script exits with status `1` if any test fails. [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) lists every test with its input, expected result, and actual result. It also covers the two final demo examples: a tampered JSON settings file, and a BMP image that looks unchanged but fails its saved SHA-256 fingerprint.
+
 ## Project layout
 
 ```text
 src/            C++ core: comparison.*, fingerprint.*, file_io.*, report_format.*, and main.cpp for the terminal
 gui/            wxWidgets desktop window: gui_app.cpp, main_window.*, drop_zone.*
 examples/       Sample file pairs by type, demo.sh, and make_bmp.py
+tests/          run_tests.sh for the terminal program, run_gui_tests.sh and gui_test.cpp for the window
 docs/PLAN.md    Milestone plan
+docs/TEST_RESULTS.md  Recorded test results and the two demo examples
+docs/final/     Final report (PDF and editable source), demo video script, and slide outline
 docs/course/    Intermediate submission and prototype record with their editable sources
 HANDOFF.md      Current status, checks, and next steps
 AGENTS.md       Rules for AI coding assistants
@@ -112,9 +125,11 @@ AGENTS.md       Rules for AI coding assistants
 4. Stage the intended files with `git add <paths>`, review with `git diff --staged`, and record the work with `git commit -m "Describe the change"`.
 5. Run `git push -u origin feature/short-name` to publish the branch. Open a pull request into `main` on GitHub so your partner can review it.
 
-## Authors and AI assistance
+## Authors, AI assistance, and outside sources
 
 - Tyler Rex
 - James Clarke
 
-Both students review AI-assisted work and make sure they can explain the important code and decisions.
+Much of the code, tests, and documentation was written with Claude Code, an AI coding assistant from Anthropic, under our direction. We chose the features, reviewed the changes, and ran the builds and tests ourselves. Both of us make sure we can explain the important code and decisions.
+
+The program uses [OpenSSL](https://www.openssl.org/) for SHA-256 and [wxWidgets](https://www.wxwidgets.org/) for the desktop window. Both are open-source libraries and are not copied into this repository.
