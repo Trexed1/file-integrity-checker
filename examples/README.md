@@ -9,8 +9,9 @@ These inputs can be recreated from their exact contents. Each line in the nonemp
 - `extended.txt` contains `mode=on` on the first line and `x=1` on the second.
 - `empty.txt` and `empty.bin` each contain zero bytes.
 - `bytes-a.bin` contains the hexadecimal bytes `00 80 FF 0A 7F`. `bytes-b.bin` contains `00 81 FF 0A 7F`.
-
 - `original.bmp` and `modified.bmp` are 102-byte, 4×4, 24-bit BMPs. The red channel of one pixel changes from `0x80` to `0x81` at file offset 56. One byte and one bit differ, and SHA-256 verification reports a mismatch for the modified BMP.
+- `original.json` and `modified.json` are 37-byte settings files. The retry count changes from `3` to `7` at offset 33. One byte and one bit differ.
+- `original.wav` and `modified.wav` are 1,644-byte WAV files with 1,600 mono, 8-bit PCM samples at 8,000 Hz. The tone alternates `0x90` and `0x70` every 10 samples. The modified file changes the first sample byte from `0x90` to `0x93` at offset 44. One byte and two bits differ.
 
 To regenerate the BMP fixtures in a fresh directory and check that they match the repository:
 
@@ -48,6 +49,15 @@ Run these from the repository root after building the checker.
 8. **Directory input.** Expected a directory error and exit code `1`. Observed `Path 'examples' is a directory. Choose a regular file.` and exit code `1`.
 
 The first six runs exited with code `0`, as expected. All fixtures still matched their original byte contents after the checks.
+
+## Additional file types
+
+```sh
+./build/file-integrity-checker compare examples/original.json examples/modified.json
+./build/file-integrity-checker compare examples/original.wav examples/modified.wav
+```
+
+Both comparisons completed with the expected offsets, bit counts, and zero trailing bytes. A temporary copy of the original WAV with a `.dat` extension still matched byte for byte. The checker compares file contents directly without interpreting the format.
 
 ## Final checks
 
