@@ -110,20 +110,20 @@ Status:
   - James reviewed the CLI code, planned the GUI, helped with the intermediate submission, and works on the video and slides.
 - **Lessons and future improvements:** drafted by the assistant at Tyler's request. Tyler and James must confirm them.
 - **Video:** James does the intro and Example 1 (JSON settings file), Tyler does Example 2 (BMP plus fingerprint) and the wrap-up. The script is `docs/final/demo_script.md`, and its terminal commands were run as written.
-- **Slides:** a five-slide Claude Slides deck in Tyler's account, "File Integrity Checker final presentation". It was not previewed, because Playwright is not installed. `docs/final/slides_outline.md` mirrors its content.
+- **Slides:** a five-slide Claude Slides deck in Tyler's account, "File Integrity Checker final presentation". On December 12, at Tyler's request ("no complicated diagrams in any of the PDFs"), slide 2's boxes-and-arrows diagram was replaced with a short paragraph and a plain table of the four core files. `docs/final/slides.pdf` (5 pages, 16:9) was printed from the deck's source with headless Chrome, and every page was rendered and inspected. `docs/final/slides_outline.md` mirrors its content. The report PDF has no diagrams.
+- **Submission folder:** `~/Downloads/CS240_Final_Project_2_Submission/` holds copies of everything to submit: `1_GitHub_Link.txt`, `2_Demo_Video_CS240_Tyler_James.mp4` (a byte-identical copy of Tyler's `~/Downloads/CS240_Tyler_James_Video.mp4`, 4:05, 1662×1080), `3_Presentation_Slides.pdf`, `4_Final_Report.pdf`, and `5_Source_Code_Backup.zip` (the working tree without `.git`, `build`, or `reports`).
 - **The report and test results say the demo video shows real dragging and the dialogs.** That is true only once the video is recorded that way.
 
 ## Next steps
 
-1. Tyler and James review the drafted lessons in `docs/final/report.md` and on slide 5, edit if needed, and regenerate the PDF with `python3 docs/final/make_report_pdf.py`.
-2. Look through the deck, then download it as PowerPoint or PDF.
-3. Record the video from `docs/final/demo_script.md` (5:00 or less).
-4. Commit on a new `feature/final-submission` branch, push, and merge the CLI, GUI, and final-submission pull requests into `main`, so the GitHub link shows the final code.
-5. Submit the GitHub link, the video link, the slides, and the report PDF.
-6. Optional: a standalone app for another computer.
+1. Commit `docs/final/slides.pdf` and these doc updates on a new branch, push, and merge, so the GitHub link has the final slides.
+2. Submit the four items from `~/Downloads/CS240_Final_Project_2_Submission/`: the GitHub link, the video, the slides PDF, and the report PDF.
+3. If Tyler and James change the drafted lessons, update `docs/final/report.md`, regenerate the PDF with `python3 docs/final/make_report_pdf.py`, update slide 5, and recopy both PDFs into the submission folder.
+4. Optional: a standalone app for another computer.
 
 ## Recent work
 
+- 2026-12-12: Replaced slide 2's diagram with a plain table, made `docs/final/slides.pdf`, and assembled `~/Downloads/CS240_Final_Project_2_Submission/` with the link, video, slides, report, and a source backup. Tyler's earlier output showed the final-submission pull request merged into `main` (30bbbd0).
 - 2026-12-10: Prepared the final submission: CLI test script (27) and repo GUI test (76), `docs/TEST_RESULTS.md`, the README test and credits sections, the five-page report PDF and source, the demo script, and the five-slide deck with its outline.
 - 2026-12-10: Finished the GUI: SHA-256 per file, Save Report, worker thread with spinner, status bar, system colors, file sizes, and `build.sh`. Fixed a crash when the window closed during a comparison. Verified with 107 automated window checks.
 - 2026-12-09: Built the core C++ wxWidgets drag-and-drop GUI on the shared `describeComparison()` core, and verified it with automated window checks. Confirmed CLI output was unchanged. Reorganized examples and docs, and merged the handoff files. A SwiftUI draft was removed at Tyler's request.
