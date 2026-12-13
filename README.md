@@ -109,7 +109,7 @@ examples/       Sample file pairs by type, demo.sh, and make_bmp.py
 tests/          run_tests.sh for the terminal program, run_gui_tests.sh and gui_test.cpp for the window
 docs/PLAN.md    Milestone plan
 docs/TEST_RESULTS.md  Recorded test results and the two demo examples
-docs/final/     Final report (PDF and editable source), demo video script, and slide outline
+docs/final/     Final report (PDF and editable source), slides PDF and outline, and demo video script
 docs/course/    Intermediate submission and prototype record with their editable sources
 HANDOFF.md      Current status, checks, and next steps
 AGENTS.md       Rules for AI coding assistants
